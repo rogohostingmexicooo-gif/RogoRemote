@@ -28,3 +28,16 @@ Se conservan los avisos de copyright originales.
 
 Desarrollo y pruebas.
 No autorizado todavia para distribucion comercial.
+
+## Project documentation
+
+RogoRemote is a modified derivative of RustDesk.
+
+- [Build documentation](docs/BUILD.md)
+- [Security policy](SECURITY.md)
+- [Code signing policy](docs/CODE-SIGNING.md)
+- [Privacy policy draft](docs/PRIVACY-DRAFT.md)
+- [SignPath readiness](docs/SIGNPATH-CHECKLIST.md)
+
+Code signing is planned but not yet approved
+or implemented.
