@@ -1,0 +1,91 @@
+diff --git a/src/config.rs b/src/config.rs
+index 3a84920..bfeab7b 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -66,9 +66,9 @@ lazy_static::lazy_static! {
+     static ref LOCAL_CONFIG: RwLock<LocalConfig> = RwLock::new(LocalConfig::load());
+     static ref STATUS: RwLock<Status> = RwLock::new(Status::load());
+     static ref ONLINE: Mutex<HashMap<String, i64>> = Default::default();
+-    pub static ref PROD_RENDEZVOUS_SERVER: RwLock<String> = RwLock::new("".to_owned());
++    pub static ref PROD_RENDEZVOUS_SERVER: RwLock<String> = RwLock::new("remote.rogohosting.com".to_owned());
+     pub static ref EXE_RENDEZVOUS_SERVER: RwLock<String> = Default::default();
+-    pub static ref APP_NAME: RwLock<String> = RwLock::new("RustDesk".to_owned());
++    pub static ref APP_NAME: RwLock<String> = RwLock::new("RogoRemote".to_owned());
+     static ref KEY_PAIR: Mutex<Option<KeyPair>> = Default::default();
+     static ref USER_DEFAULT_CONFIG: RwLock<(UserDefaultConfig, Instant)> = RwLock::new((UserDefaultConfig::load(), Instant::now()));
+     pub static ref NEW_STORED_PEER_CONFIG: Mutex<HashSet<String>> = Default::default();
+@@ -113,8 +113,8 @@ const CHARS: &[char] = &[
+     'm', 'n', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
+ ];
+ 
+-pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];
+-pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";
++pub const RENDEZVOUS_SERVERS: &[&str] = &["remote.rogohosting.com"];
++pub const RS_PUB_KEY: &str = "3Qvu9QbydodOPxiBIVIwNBDyLSox4kdaE+gH7+uyXTs=";
+ 
+ pub const RENDEZVOUS_PORT: i32 = 21116;
+ pub const RELAY_PORT: i32 = 21117;
+@@ -1069,6 +1069,11 @@ impl Config {
+     }
+ 
+     pub fn get_rendezvous_server() -> String {
++        // RogoRemote: company rendezvous server.
++        if APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++            return "remote.rogohosting.com:21116".to_owned();
++        }
++
+         let mut rendezvous_server = EXE_RENDEZVOUS_SERVER.read().unwrap().clone();
+         if rendezvous_server.is_empty() {
+             rendezvous_server = Self::get_option("custom-rendezvous-server");
+@@ -1092,6 +1097,11 @@ impl Config {
+     }
+ 
+     pub fn get_rendezvous_servers() -> Vec<String> {
++        // RogoRemote: do not use upstream fallback servers.
++        if APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++            return vec!["remote.rogohosting.com".to_owned()];
++        }
++
+         let s = EXE_RENDEZVOUS_SERVER.read().unwrap().clone();
+         if !s.is_empty() {
+             return vec![s];
+diff --git a/src/password_security.rs b/src/password_security.rs
+index 3f5f324..9ca17ca 100644
+--- a/src/password_security.rs
++++ b/src/password_security.rs
+@@ -40,6 +40,11 @@ pub fn temporary_password() -> String {
+ }
+ 
+ fn verification_method() -> VerificationMethod {
++    // RogoRemote: temporary passwords only.
++    if crate::config::APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++        return VerificationMethod::OnlyUseTemporaryPassword;
++    }
++
+     let method = Config::get_option("verification-method");
+     if method == "use-temporary-password" {
+         VerificationMethod::OnlyUseTemporaryPassword
+@@ -51,6 +56,11 @@ fn verification_method() -> VerificationMethod {
+ }
+ 
+ pub fn temporary_password_length() -> usize {
++    // RogoRemote: stronger temporary passwords.
++    if crate::config::APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++        return 10;
++    }
++
+     let length = Config::get_option("temporary-password-length");
+     if length == "8" {
+         8
+@@ -75,6 +85,11 @@ pub fn has_valid_password() -> bool {
+ }
+ 
+ pub fn approve_mode() -> ApproveMode {
++    // RogoRemote: attended support requires user approval.
++    if crate::config::APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++        return ApproveMode::Click;
++    }
++
+     let mode = Config::get_option("approve-mode");
+     if mode == "password" {
+         ApproveMode::Password

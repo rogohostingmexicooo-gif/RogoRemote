@@ -1,0 +1,169 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index b517ee8..ae42c5f 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -260,8 +260,8 @@ webrtc-sctp = { git = "https://github.com/rustdesk-org/webrtc", rev = "49c89bd8d
+ 
+ [package.metadata.winres]
+ LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."
+-ProductName = "RustDesk"
+-FileDescription = "RustDesk Remote Desktop"
++ProductName = "RogoRemote"
++FileDescription = "RogoRemote - Remote Support"
+ OriginalFilename = "rustdesk.exe"
+ 
+ [target.'cfg(target_os="windows")'.build-dependencies]
+diff --git a/flutter/windows/runner/Runner.rc b/flutter/windows/runner/Runner.rc
+index 88d1854..1294c8a 100644
+--- a/flutter/windows/runner/Runner.rc
++++ b/flutter/windows/runner/Runner.rc
+@@ -89,13 +89,13 @@ BEGIN
+     BEGIN
+         BLOCK "040904e4"
+         BEGIN
+-            VALUE "CompanyName", "Purslane Tech Pte. Ltd." "\0"
+-            VALUE "FileDescription", "RustDesk Remote Desktop" "\0"
++            VALUE "CompanyName", "RogoHosting" "\0"
++            VALUE "FileDescription", "RogoRemote - Remote Support" "\0"
+             VALUE "FileVersion", VERSION_AS_STRING "\0"
+             VALUE "InternalName", "rustdesk" "\0"
+             VALUE "LegalCopyright", "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved." "\0"
+             VALUE "OriginalFilename", "rustdesk.exe" "\0"
+-            VALUE "ProductName", "RustDesk" "\0"
++            VALUE "ProductName", "RogoRemote" "\0"
+             VALUE "ProductVersion", VERSION_AS_STRING "\0"
+         END
+     END
+diff --git a/libs/portable/Cargo.toml b/libs/portable/Cargo.toml
+index 0127e0d..b3b789e 100644
+--- a/libs/portable/Cargo.toml
++++ b/libs/portable/Cargo.toml
+@@ -2,7 +2,7 @@
+ name = "rustdesk-portable-packer"
+ version = "1.5.5"
+ edition = "2021"
+-description = "RustDesk Remote Desktop"
++description = "RogoRemote - Remote Support"
+ 
+ # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+ 
+@@ -28,9 +28,9 @@ native-windows-gui = {version = "1.0", default-features = false, features = ["an
+ 
+ [package.metadata.winres]
+ LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."
+-ProductName = "RustDesk"
+-OriginalFilename = "rustdesk.exe"
+-FileDescription = "RustDesk Remote Desktop"
++ProductName = "RogoRemote"
++OriginalFilename = "RogoRemote.exe"
++FileDescription = "RogoRemote - Remote Support"
+ #ProductVersion = ""
+ 
+ [target.'cfg(target_os="windows")'.build-dependencies]
+diff --git a/src/common.rs b/src/common.rs
+index b017dd1..2841c58 100644
+--- a/src/common.rs
++++ b/src/common.rs
+@@ -1186,6 +1186,12 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
+ // Because the url is always `https://api.rustdesk.com/version/latest`.
+ #[tokio::main(flavor = "current_thread")]
+ pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
++    // RogoRemote: upstream updates must not replace our client.
++    if !is_rustdesk() {
++        clear_software_update_url();
++        return Ok(());
++    }
++
+     let (request, url) =
+         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
+     let proxy_conf = Config::get_socks();
+@@ -1260,6 +1266,11 @@ pub fn is_setup(name: &str) -> bool {
+ }
+ 
+ pub fn get_custom_rendezvous_server(custom: String) -> String {
++    // RogoRemote: prefer the configured company infrastructure.
++    if !is_rustdesk() {
++        return "remote.rogohosting.com".to_owned();
++    }
++
+     #[cfg(windows)]
+     if let Ok(lic) = crate::platform::windows::get_license_from_exe_name() {
+         if !lic.host.is_empty() {
+@@ -2165,6 +2176,11 @@ pub fn decode64<T: AsRef<[u8]>>(input: T) -> Result<Vec<u8>, base64::DecodeError
+ }
+ 
+ pub async fn get_key(sync: bool) -> String {
++    // RogoRemote: use the company server public key.
++    if !is_rustdesk() {
++        return config::RS_PUB_KEY.to_owned();
++    }
++
+     #[cfg(windows)]
+     if let Ok(lic) = crate::platform::windows::get_license_from_exe_name() {
+         if !lic.key.is_empty() {
+diff --git a/src/rendezvous_mediator.rs b/src/rendezvous_mediator.rs
+index 1b07201..fd5f637 100644
+--- a/src/rendezvous_mediator.rs
++++ b/src/rendezvous_mediator.rs
+@@ -1373,6 +1373,11 @@ impl RendezvousMediator {
+     }
+ 
+     fn get_relay_server(&self, provided_by_rendezvous_server: String) -> String {
++        // RogoRemote: prefer company relay infrastructure.
++        if !crate::common::is_rustdesk() {
++            return "remote.rogohosting.com:21117".to_owned();
++        }
++
+         let mut relay_server = Config::get_option("relay-server");
+         if relay_server.is_empty() {
+             relay_server = provided_by_rendezvous_server;
+@@ -1412,7 +1417,7 @@ async fn direct_server(server: ServerPtr) {
+     let mut listener = None;
+     let mut port = 0;
+     loop {
+-        let disabled = !option2bool(
++        let disabled = !crate::common::is_rustdesk() || !option2bool(
+             OPTION_DIRECT_SERVER,
+             &Config::get_option(OPTION_DIRECT_SERVER),
+         ) || option2bool("stop-service", &Config::get_option("stop-service"));
+diff --git a/src/server/connection.rs b/src/server/connection.rs
+index d095d01..34619d0 100644
+--- a/src/server/connection.rs
++++ b/src/server/connection.rs
+@@ -2776,7 +2776,9 @@ impl Connection<'_> {
+                 return true;
+             }
+         }
+-        if password::permanent_enabled() || allow_permanent_password {
++        if crate::common::is_rustdesk()
++            && (password::permanent_enabled() || allow_permanent_password)
++        {
+             let print_fallback = || {
+                 if allow_permanent_password && !password::permanent_enabled() {
+                     log::info!("Permanent password accepted via logon-screen fallback");
+@@ -3182,7 +3184,8 @@ impl Connection<'_> {
+             let is_logon = || crate::platform::is_prelogin();
+ 
+             let allow_logon_screen_password =
+-                crate::get_builtin_option(keys::OPTION_ALLOW_LOGON_SCREEN_PASSWORD) == "Y"
++                crate::common::is_rustdesk()
++                    && crate::get_builtin_option(keys::OPTION_ALLOW_LOGON_SCREEN_PASSWORD) == "Y"
+                     && is_logon();
+ 
+             if (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
+diff --git a/src/updater.rs b/src/updater.rs
+index 5337439..fde3ed5 100644
+--- a/src/updater.rs
++++ b/src/updater.rs
+@@ -187,6 +187,11 @@ fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
+ }
+ 
+ fn check_update(manually: bool) -> ResultType<()> {
++    // RogoRemote: updates are distributed separately.
++    if !crate::is_rustdesk() {
++        return Ok(());
++    }
++
+     // On macOS, auto-update is handled by check_update_as_root() in the service process.
+     // The shared check_update() path is only used for manual update checks from the GUI.
+     #[cfg(target_os = "macos")]

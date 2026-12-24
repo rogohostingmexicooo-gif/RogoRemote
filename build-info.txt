@@ -1,0 +1,12 @@
+Product=RogoRemote
+Company=RogoHosting
+DevelopmentVersion=1.0.5.0
+UpstreamVersion=1.5.5
+UpstreamCommit=c8fcee54fa301850cbe22190e0c2dc38ba4f67bf
+SubmoduleCommit=4aa4ed26519b15ede45ca3fa5b955c687b4cd3ae
+Target=x86_64-pc-windows-msvc
+Executable=RogoRemote.exe
+RendezvousServer=remote.rogohosting.com:21116
+RelayServer=remote.rogohosting.com:21117
+License=AGPL-3.0
+BuildStatus=NOT_COMPILED

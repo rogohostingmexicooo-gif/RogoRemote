@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.*
+*.pem
+*.p12
+*.pfx
+*.key
+id_ed25519
+target/
+build/
+dist/
+upstream/
