@@ -1,0 +1,132 @@
+name: RogoRemote Windows x86
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rogoremote-windows-x86
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 240
+
+    defaults:
+      run:
+        working-directory: upstream
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Prepare independent x86 source
+        working-directory: .
+        shell: bash
+        run: |
+          bash scripts/prepare-source-x86.sh upstream
+
+      - name: Install LLVM x86
+        uses: rustdesk-org/install-llvm-action-32bit@6aa7d9ad3df84dff01cd4596dd0fc880a7f47fce
+        with:
+          version: "15.0.6"
+
+      - name: Install Rust x86
+        shell: bash
+        run: |
+          rustup toolchain install nightly-2023-10-13-i686-pc-windows-msvc \
+            --target i686-pc-windows-msvc \
+            --component rustfmt \
+            --profile minimal \
+            --no-self-update \
+            --force-non-host
+          rustup default nightly-2023-10-13-i686-pc-windows-msvc --force-non-host
+          rustc -vV
+          cargo --version
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgDirectory: C:\vcpkg
+          vcpkgGitCommitId: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          doNotCache: true
+
+      - name: Install native dependencies
+        shell: bash
+        env:
+          VCPKG_BINARY_SOURCES: clear
+          VCPKG_DEFAULT_HOST_TRIPLET: x86-windows-static
+        run: |
+          "$VCPKG_ROOT/vcpkg" install \
+            --triplet x86-windows-static \
+            --x-install-root="$VCPKG_ROOT/installed"
+
+      - name: Compile RogoRemote Sciter
+        shell: bash
+        run: |
+          python3 res/inline-sciter.py
+          sed -i 's/branch = "dyn"/branch = "dyn_x86"/g' Cargo.toml
+          cargo update -p sciter-rs --precise 674e07d3066ca9a92ced3816203ab6b652629d1e
+          cargo build --locked --features inline,vram,hwcodec --release --bins
+          mkdir -p Release
+          cp target/release/rustdesk.exe Release/rustdesk.exe
+
+      - name: Verify Sciter dependency
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 \
+            -o Release/sciter.dll \
+            https://github.com/c-smile/sciter-sdk/raw/f33df075d9eb2f8d252cb88f1b2c8096e56197ed/bin.win/x32/sciter.dll
+          echo "285f3e6a051a7c61845cd7e4d2120781b6bdf411239f70a85c65b38a52d38f28  Release/sciter.dll" | sha256sum --strict -c -
+
+      - name: Create portable executable
+        shell: bash
+        run: |
+          sed -i '/dpiAware/d' res/manifest.xml
+          cd libs/portable
+          python -m pip install -r requirements.txt
+          python generate.py -f ../../Release/ -o . -e ../../Release/rustdesk.exe
+          cd ../..
+          mkdir -p dist
+          cp target/release/rustdesk-portable-packer.exe dist/RogoRemote-x86.exe
+
+      - name: Verify PE architecture and checksum
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($path in @('Release/rustdesk.exe','Release/sciter.dll','dist/RogoRemote-x86.exe')) {
+            $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $path).Path)
+            if ($bytes.Length -lt 64) { throw "Invalid PE: $path" }
+            if ([BitConverter]::ToUInt16($bytes,0) -ne 0x5A4D) {
+              throw "Invalid MZ: $path"
+            }
+            $offset = [BitConverter]::ToInt32($bytes,60)
+            if ($offset -lt 0 -or $offset -gt ($bytes.Length - 26)) {
+              throw "Invalid PE offset: $path"
+            }
+            if ([BitConverter]::ToUInt32($bytes,$offset) -ne 0x4550) {
+              throw "Invalid PE signature: $path"
+            }
+            if ([BitConverter]::ToUInt16($bytes,($offset+4)) -ne 0x14c) {
+              throw "Not x86: $path"
+            }
+            if ([BitConverter]::ToUInt16($bytes,($offset+24)) -ne 0x10b) {
+              throw "Not PE32: $path"
+            }
+            Write-Host "PE32 x86 VERIFIED: $path"
+          }
+          $hash = (Get-FileHash dist/RogoRemote-x86.exe -Algorithm SHA256).Hash.ToLower()
+          Set-Content dist/SHA256SUMS.txt "$hash  RogoRemote-x86.exe" -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
+          Get-AuthenticodeSignature dist/RogoRemote-x86.exe
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: RogoRemote-Windows-x86-Pilot
+          path: upstream/dist/
+          retention-days: 3
+          if-no-files-found: error
