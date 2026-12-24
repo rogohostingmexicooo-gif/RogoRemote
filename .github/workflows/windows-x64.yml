@@ -1,0 +1,186 @@
+name: RogoRemote Windows x64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rogoremote-windows-x64
+  cancel-in-progress: false
+
+jobs:
+  bridge:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Prepare RogoRemote source
+        run: bash scripts/prepare-source.sh upstream
+
+      - name: Install prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake curl gcc g++ libclang-dev libgtk-3-dev llvm-dev nasm ninja-build pkg-config
+
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: "1.75"
+          components: rustfmt
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: "3.22.3"
+          cache: false
+
+      - name: Generate Flutter Rust bridge
+        working-directory: upstream
+        run: |
+          cargo install cargo-expand --version 1.0.95 --locked
+          cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
+          sed -i 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
+          git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
+          cd flutter
+          flutter pub get --enforce-lockfile
+          cd ..
+          ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: rogoremote-bridge
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            upstream/src/bridge_generated.rs
+            upstream/src/bridge_generated.io.rs
+            upstream/flutter/lib/generated_bridge.dart
+            upstream/flutter/lib/generated_bridge.freezed.dart
+
+  windows:
+    needs: bridge
+    runs-on: windows-2022
+    timeout-minutes: 240
+
+    defaults:
+      run:
+        working-directory: upstream
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Prepare RogoRemote source
+        working-directory: .
+        shell: bash
+        run: bash scripts/prepare-source.sh upstream
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: rogoremote-bridge
+          path: upstream
+
+      - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
+        with:
+          version: "15.0.6"
+
+      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
+        with:
+          channel: stable
+          flutter-version: "3.24.5"
+          architecture: x64
+          cache: false
+
+      - name: Prepare Windows Flutter engine
+        shell: pwsh
+        run: |
+          flutter precache --windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile engine.zip
+          $expected = 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e'
+          if ((Get-FileHash engine.zip -Algorithm SHA256).Hash -ne $expected) {
+            throw 'Flutter engine checksum mismatch'
+          }
+          Expand-Archive engine.zip -DestinationPath custom-engine
+          $flutter = (Get-Command flutter.bat).Source
+          $root = Split-Path (Split-Path $flutter -Parent) -Parent
+          $dest = Join-Path $root 'bin/cache/artifacts/engine/windows-x64-release'
+          Copy-Item custom-engine/* $dest -Recurse -Force
+
+      - name: Apply Flutter patch
+        shell: bash
+        run: |
+          ROOT="$(dirname "$(dirname "$(which flutter)")")"
+          PATCH="$(pwd)/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          git -C "$ROOT" apply "$PATCH"
+
+      - name: Restore Flutter dependencies
+        working-directory: upstream/flutter
+        run: flutter pub get --enforce-lockfile
+
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: "1.75"
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt
+
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgDirectory: C:\vcpkg
+          vcpkgGitCommitId: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          doNotCache: true
+
+      - name: Install native dependencies
+        shell: bash
+        env:
+          VCPKG_BINARY_SOURCES: clear
+          VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
+        run: |
+          "$VCPKG_ROOT/vcpkg" install \
+            --triplet x64-windows-static \
+            --x-install-root="$VCPKG_ROOT/installed"
+
+      - name: Compile RogoRemote
+        shell: pwsh
+        run: |
+          python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $release = 'flutter/build/windows/x64/runner/Release'
+          if (!(Test-Path "$release/rustdesk.exe")) {
+            throw 'Windows executable not found'
+          }
+          Move-Item $release rustdesk
+
+      - name: Create portable executable
+        shell: bash
+        run: |
+          sed -i '/dpiAware/d' res/manifest.xml
+          cd libs/portable
+          python -m pip install -r requirements.txt
+          python generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          cd ../..
+          mkdir -p dist
+          cp target/release/rustdesk-portable-packer.exe dist/RogoRemote.exe
+
+      - name: Verify executable and generate checksum
+        shell: pwsh
+        run: |
+          $file = Get-Item dist/RogoRemote.exe
+          if ($file.Length -le 0) { throw 'Empty executable' }
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
+          Set-Content -Path dist/SHA256SUMS.txt -Value "$hash  RogoRemote.exe" -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
+          Get-AuthenticodeSignature $file.FullName
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: RogoRemote-Windows-x64-Pilot
+          path: upstream/dist/
+          retention-days: 3
+          if-no-files-found: error
