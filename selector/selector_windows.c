@@ -1,0 +1,137 @@
+#define WIN32_LEAN_AND_MEAN
+#define UNICODE
+#define _UNICODE
+#define _WIN32_WINNT 0x0601
+
+#include <windows.h>
+#include "selector_policy.h"
+
+typedef LONG (WINAPI *rogo_version_fn)(
+    OSVERSIONINFOEXW *
+);
+
+static enum rogo_arch detect_arch(void)
+{
+    SYSTEM_INFO info;
+
+    ZeroMemory(&info, sizeof(info));
+    GetNativeSystemInfo(&info);
+
+    switch (info.wProcessorArchitecture) {
+        case PROCESSOR_ARCHITECTURE_INTEL:
+            return ROGO_X86;
+
+        case PROCESSOR_ARCHITECTURE_AMD64:
+            return ROGO_X64;
+
+        case 12:
+            return ROGO_ARM64;
+
+        default:
+            return ROGO_UNKNOWN;
+    }
+}
+
+static BOOL detect_version(OSVERSIONINFOEXW *v)
+{
+    HMODULE module;
+    rogo_version_fn fn;
+
+    ZeroMemory(v, sizeof(*v));
+    v->dwOSVersionInfoSize = sizeof(*v);
+
+    module = GetModuleHandleW(L"ntdll.dll");
+
+    if (!module)
+        return FALSE;
+
+    fn = (rogo_version_fn)
+        GetProcAddress(module, "RtlGetVersion");
+
+    if (!fn)
+        return FALSE;
+
+    return fn(v) == 0;
+}
+
+int WINAPI wWinMain(
+    HINSTANCE instance,
+    HINSTANCE previous,
+    PWSTR command,
+    int show
+) {
+    OSVERSIONINFOEXW version;
+    enum rogo_arch arch;
+    enum rogo_engine engine;
+    const wchar_t *message;
+
+    (void)instance;
+    (void)previous;
+    (void)command;
+    (void)show;
+
+    if (!detect_version(&version)) {
+        MessageBoxW(
+            NULL,
+            L"No se pudo identificar Windows.",
+            L"RogoRemote - Diagnostico",
+            MB_OK | MB_ICONERROR
+        );
+        return 1;
+    }
+
+    arch = detect_arch();
+
+    engine = rogo_select(
+        version.dwMajorVersion,
+        version.dwMinorVersion,
+        version.dwBuildNumber,
+        version.wServicePackMajor,
+        arch
+    );
+
+    switch (engine) {
+        case ROGO_PILOT_X64:
+            message =
+                L"Motor seleccionado: x64 Flutter.\n"
+                L"Version piloto de diagnostico.";
+            break;
+
+        case ROGO_PENDING_LEGACY_X86:
+            message =
+                L"Windows antiguo detectado.\n"
+                L"Compatibilidad pendiente de validar.";
+            break;
+
+        case ROGO_PENDING_X86:
+            message =
+                L"Windows de 32 bits detectado.\n"
+                L"Motor x86 pendiente de habilitar.";
+            break;
+
+        case ROGO_PENDING_ARM64:
+            message =
+                L"Windows ARM64 detectado.\n"
+                L"Compatibilidad pendiente de validar.";
+            break;
+
+        case ROGO_PENDING_UNKNOWN_OS:
+            message =
+                L"Version de Windows no validada.";
+            break;
+
+        default:
+            message =
+                L"Sistema operativo no compatible.";
+            break;
+    }
+
+    MessageBoxW(
+        NULL,
+        message,
+        L"RogoRemote - Diagnostico",
+        MB_OK | MB_ICONINFORMATION
+    );
+
+    return engine == ROGO_PILOT_X64 ? 0 : 2;
+}

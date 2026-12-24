@@ -1,0 +1,156 @@
+name: RogoRemote Windows Selector
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rogoremote-windows-selector
+  cancel-in-progress: false
+
+jobs:
+  selector:
+    runs-on: windows-2022
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Locate Visual Studio
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $vswhere = Join-Path `
+            ${env:ProgramFiles(x86)} `
+            "Microsoft Visual Studio\Installer\vswhere.exe"
+
+          if (!(Test-Path $vswhere)) {
+            throw "vswhere not found"
+          }
+
+          $vs = & $vswhere -latest -products '*' `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+            -property installationPath
+
+          if (!$vs) {
+            throw "Visual Studio not found"
+          }
+
+          $dev = Join-Path $vs "Common7\Tools\VsDevCmd.bat"
+
+          if (!(Test-Path $dev)) {
+            throw "VsDevCmd not found"
+          }
+
+          "ROGO_VSDEV=$dev" |
+            Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Compile native selector
+        shell: cmd
+        working-directory: selector
+        run: |
+          call "%ROGO_VSDEV%" -arch=x86 -host_arch=x64
+          if errorlevel 1 exit /b 1
+
+          cl /nologo /TC /std:c11 /W4 /O2 /MT /GS /guard:cf test_policy.c /Fe:test_policy.exe
+          if errorlevel 1 exit /b 1
+
+          test_policy.exe
+          if errorlevel 1 exit /b 1
+
+          rc /nologo /fo selector.res selector.rc
+          if errorlevel 1 exit /b 1
+
+          cl /nologo /TC /std:c11 /W4 /O2 /MT /GS /guard:cf selector_windows.c selector.res user32.lib /Fe:RogoRemote-Selector.exe /link /SUBSYSTEM:WINDOWS,6.01 /MACHINE:X86 /DYNAMICBASE /NXCOMPAT /GUARD:CF /MANIFEST:NO
+          if errorlevel 1 exit /b 1
+
+          dumpbin /headers RogoRemote-Selector.exe
+          if errorlevel 1 exit /b 1
+
+          dumpbin /dependents RogoRemote-Selector.exe
+          if errorlevel 1 exit /b 1
+
+          dumpbin /imports RogoRemote-Selector.exe
+          if errorlevel 1 exit /b 1
+
+          mt.exe -nologo -inputresource:RogoRemote-Selector.exe;#1 -out:embedded.manifest
+          if errorlevel 1 exit /b 1
+
+      - name: Verify selector executable
+        shell: pwsh
+        working-directory: selector
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $file = Get-Item RogoRemote-Selector.exe
+          $bytes = [IO.File]::ReadAllBytes($file.FullName)
+
+          if ($bytes.Length -lt 512) {
+            throw "Invalid executable size"
+          }
+
+          if ($bytes[0] -ne 77 -or $bytes[1] -ne 90) {
+            throw "Invalid MZ header"
+          }
+
+          $pe = [BitConverter]::ToInt32($bytes, 60)
+
+          if ($pe -lt 64 -or $pe -gt ($bytes.Length - 26)) {
+            throw "Invalid PE offset"
+          }
+
+          if ([BitConverter]::ToUInt32($bytes, $pe) -ne 0x4550) {
+            throw "Invalid PE signature"
+          }
+
+          $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+          $magic = [BitConverter]::ToUInt16($bytes, $pe + 24)
+
+          if ($machine -ne 0x14c -or $magic -ne 0x10b) {
+            throw "Expected PE32 x86"
+          }
+
+          [xml]$manifest = Get-Content embedded.manifest -Raw
+
+          $level = $manifest.SelectSingleNode(
+            "//*[local-name()='requestedExecutionLevel']"
+          )
+
+          if (!$level -or
+              $level.level -ne "asInvoker" -or
+              $level.uiAccess -ne "false") {
+            throw "Unexpected execution privileges"
+          }
+
+          New-Item -ItemType Directory -Path dist | Out-Null
+
+          Copy-Item RogoRemote-Selector.exe dist/
+          Copy-Item embedded.manifest dist/
+
+          $hash = (Get-FileHash `
+            dist/RogoRemote-Selector.exe `
+            -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          Set-Content dist/SHA256SUMS.txt `
+            "$hash  RogoRemote-Selector.exe" `
+            -Encoding ascii
+
+          Write-Host "FORMAT: PE32"
+          Write-Host "ARCHITECTURE: X86"
+          Write-Host "ELEVATION: AS_INVOKER"
+          Write-Host "SIZE: $($file.Length)"
+          Write-Host "SHA256: $hash"
+
+          Get-AuthenticodeSignature $file.FullName
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: RogoRemote-Selector-Diagnostic
+          path: selector/dist/
+          retention-days: 3
+          if-no-files-found: error
