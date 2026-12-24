@@ -125,6 +125,7 @@ jobs:
           Get-AuthenticodeSignature dist/RogoRemote-x86.exe
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ false }}
         with:
           name: RogoRemote-Windows-x86-Pilot
           path: upstream/dist/
