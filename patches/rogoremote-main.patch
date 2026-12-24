@@ -40,10 +40,10 @@ index 3064a91..ca76dcb 100644
  // Tabbar transition duration, now we remove the duration
  const Duration kTabTransitionDuration = Duration.zero;
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3ede..77a203e 100644
+index 71e3ede..b3c2c11 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
-@@ -80,18 +80,54 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -80,18 +80,66 @@ class _DesktopHomePageState extends State<DesktopHomePage>
      final isOutgoingOnly = bind.isOutgoingOnly();
      final children = <Widget>[
        if (!isOutgoingOnly) buildPresetPasswordWarning(),
@@ -55,13 +55,24 @@ index 71e3ede..77a203e 100644
 +        padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
 +        child: Column(
 +          children: [
-+            Image.asset(
-+              'assets/logo.png',
-+              width: 112,
-+              height: 112,
-+              fit: BoxFit.contain,
-+              errorBuilder: (context, error, stackTrace) =>
-+                  const Icon(Icons.support_agent, size: 72),
++            Container(
++              width: 176,
++              height: 140,
++              padding: const EdgeInsets.all(14),
++              decoration: BoxDecoration(
++                color: const Color(0xFF10233F),
++                borderRadius: BorderRadius.circular(18),
++              ),
++              child: Image.asset(
++                'assets/logo.png',
++                fit: BoxFit.contain,
++                errorBuilder: (context, error, stackTrace) =>
++                    const Icon(
++                      Icons.support_agent,
++                      size: 72,
++                      color: Colors.white,
++                    ),
++              ),
 +            ),
 +            const SizedBox(height: 10),
 +            Text(
@@ -85,7 +96,7 @@ index 71e3ede..77a203e 100644
        ),
        buildTip(context),
        if (!isOutgoingOnly) buildIDBoard(context),
--      if (!isOutgoingOnly) buildPasswordBoard(context),
+       if (!isOutgoingOnly) buildPasswordBoard(context),
 +      if (!isOutgoingOnly)
 +        Padding(
 +          padding: const EdgeInsets.all(12),
@@ -96,7 +107,7 @@ index 71e3ede..77a203e 100644
 +              const SizedBox(width: 8),
 +              Expanded(
 +                child: Text(
-+                  'Solo con tu autorizaci\u00f3n',
++                  'Comparte tu ID y contrase\u00f1a solo con tu t\u00e9cnico de confianza.',
 +                  style: Theme.of(context).textTheme.bodySmall,
 +                ),
 +              ),
@@ -106,7 +117,7 @@ index 71e3ede..77a203e 100644
        FutureBuilder<Widget>(
          future: Future.value(
              Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
-@@ -129,7 +165,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -129,7 +177,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
      return ChangeNotifierProvider.value(
        value: gFFI.serverModel,
        child: Container(
@@ -115,7 +126,7 @@ index 71e3ede..77a203e 100644
          color: Theme.of(context).colorScheme.background,
          child: Stack(
            children: [
-@@ -211,7 +247,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -211,7 +259,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                        crossAxisAlignment: CrossAxisAlignment.start,
                        children: [
                          Text(
@@ -124,7 +135,7 @@ index 71e3ede..77a203e 100644
                            style: TextStyle(
                                fontSize: 14,
                                color: Theme.of(context)
-@@ -220,7 +256,33 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -220,7 +268,33 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                    ?.color
                                    ?.withOpacity(0.5)),
                          ).marginOnly(top: 5),
@@ -159,7 +170,7 @@ index 71e3ede..77a203e 100644
                        ],
                      ),
                    ),
-@@ -412,7 +474,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -412,7 +486,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
            ),
            if (!isOutgoingOnly)
              Text(

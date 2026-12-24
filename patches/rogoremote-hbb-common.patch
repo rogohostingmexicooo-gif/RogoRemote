@@ -1,5 +1,5 @@
 diff --git a/src/config.rs b/src/config.rs
-index 3a84920..c47128c 100644
+index 3a84920..663457d 100644
 --- a/src/config.rs
 +++ b/src/config.rs
 @@ -66,14 +66,20 @@ lazy_static::lazy_static! {
@@ -18,7 +18,7 @@ index 3a84920..c47128c 100644
 -    pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
 +    pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new({
 +        let mut settings = HashMap::new();
-+        settings.insert("approve-mode".to_owned(), "click".to_owned());
++        settings.insert("approve-mode".to_owned(), "password".to_owned());
 +        settings.insert("verification-method".to_owned(), "use-temporary-password".to_owned());
 +        settings.insert("temporary-password-length".to_owned(), "10".to_owned());
 +        settings
@@ -102,7 +102,7 @@ index 3a84920..c47128c 100644
  }
  
 diff --git a/src/password_security.rs b/src/password_security.rs
-index 3f5f324..9ca17ca 100644
+index 3f5f324..dcf9da2 100644
 --- a/src/password_security.rs
 +++ b/src/password_security.rs
 @@ -40,6 +40,11 @@ pub fn temporary_password() -> String {
@@ -133,9 +133,9 @@ index 3f5f324..9ca17ca 100644
  }
  
  pub fn approve_mode() -> ApproveMode {
-+    // RogoRemote: attended support requires user approval.
++    // RogoRemote: temporary password authentication only.
 +    if crate::config::APP_NAME.read().unwrap().as_str() == "RogoRemote" {
-+        return ApproveMode::Click;
++        return ApproveMode::Password;
 +    }
 +
      let mode = Config::get_option("approve-mode");
