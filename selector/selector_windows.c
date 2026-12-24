@@ -10,9 +10,48 @@ typedef LONG (WINAPI *rogo_version_fn)(
     OSVERSIONINFOEXW *
 );
 
+typedef BOOL (WINAPI *rogo_wow64_fn)(
+    HANDLE,
+    USHORT *,
+    USHORT *
+);
+
 static enum rogo_arch detect_arch(void)
 {
+    HMODULE kernel;
+    rogo_wow64_fn fn;
+    USHORT process_machine = 0;
+    USHORT native_machine = 0;
     SYSTEM_INFO info;
+
+    kernel = GetModuleHandleW(L"kernel32.dll");
+
+    if (!kernel)
+        return ROGO_UNKNOWN;
+
+    fn = (rogo_wow64_fn)
+        GetProcAddress(kernel, "IsWow64Process2");
+
+    if (fn) {
+        if (!fn(GetCurrentProcess(),
+                &process_machine,
+                &native_machine))
+            return ROGO_UNKNOWN;
+
+        switch (native_machine) {
+            case 0x014c:
+                return ROGO_X86;
+
+            case 0x8664:
+                return ROGO_X64;
+
+            case 0xaa64:
+                return ROGO_ARM64;
+
+            default:
+                return ROGO_UNKNOWN;
+        }
+    }
 
     ZeroMemory(&info, sizeof(info));
     GetNativeSystemInfo(&info);
@@ -87,7 +126,8 @@ int WINAPI wWinMain(
         version.dwMinorVersion,
         version.dwBuildNumber,
         version.wServicePackMajor,
-        arch
+        arch,
+        version.wProductType
     );
 
     switch (engine) {

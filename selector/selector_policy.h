@@ -22,35 +22,58 @@ static enum rogo_engine rogo_select(
     unsigned minor,
     unsigned build,
     unsigned sp,
-    enum rogo_arch arch
+    enum rogo_arch arch,
+    unsigned product_type
 ) {
+    /* VER_NT_WORKSTATION = 1 */
+    if (product_type != 1)
+        return ROGO_UNSUPPORTED;
+
     if (arch != ROGO_X86 &&
         arch != ROGO_X64 &&
         arch != ROGO_ARM64)
         return ROGO_UNSUPPORTED;
 
-    if (arch == ROGO_ARM64)
-        return ROGO_PENDING_ARM64;
-
     if (major < 6 ||
         (major == 6 && minor < 1))
         return ROGO_UNSUPPORTED;
 
+    if (build == 0)
+        return ROGO_UNSUPPORTED;
+
     if (major == 6 && minor == 1) {
-        if (sp < 1)
+        if (build != 7601 || sp != 1 ||
+            arch == ROGO_ARM64)
             return ROGO_UNSUPPORTED;
 
         return ROGO_PENDING_LEGACY_X86;
     }
 
-    if (major == 6 &&
-        (minor == 2 || minor == 3))
+    if (major == 6 && minor == 2) {
+        if (build != 9200 || sp != 0 ||
+            arch == ROGO_ARM64)
+            return ROGO_UNSUPPORTED;
+
         return ROGO_PENDING_LEGACY_X86;
+    }
+
+    if (major == 6 && minor == 3) {
+        if (build != 9600 || sp != 0 ||
+            arch == ROGO_ARM64)
+            return ROGO_UNSUPPORTED;
+
+        return ROGO_PENDING_LEGACY_X86;
+    }
 
     if (major == 10 && minor == 0) {
-        if (build >= 22000 &&
-            arch == ROGO_X86)
+        if (build < 10240 || sp != 0)
             return ROGO_UNSUPPORTED;
+
+        if (build >= 22000 && arch == ROGO_X86)
+            return ROGO_UNSUPPORTED;
+
+        if (arch == ROGO_ARM64)
+            return ROGO_PENDING_ARM64;
 
         if (arch == ROGO_X86)
             return ROGO_PENDING_X86;
