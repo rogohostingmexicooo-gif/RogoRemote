@@ -1,0 +1,199 @@
+name: RogoRemote macOS ARM64 Pilot
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - pilot-macos-v1082
+    paths:
+      - '.github/workflows/macos-arm64.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rogoremote-macos-arm64
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.44.9"
+  VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
+
+jobs:
+  bridge:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Verify source package integrity
+        run: shasum -a 256 -c SHA256SUMS
+
+      - name: Prepare RogoRemote source
+        run: bash scripts/prepare-source-macos.sh source
+
+      - name: Install prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake libclang-dev \
+            libgtk-3-dev llvm-dev nasm ninja-build pkg-config
+
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: "1.75"
+          components: rustfmt
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: "3.44.9"
+
+      - name: Generate bridge
+        working-directory: source
+        run: |
+          cargo install cargo-expand --version 1.0.95 --locked
+          cargo install flutter_rust_bridge_codegen \
+            --version 1.80.1 --features uuid --locked
+          bash .github/patches/apply_flutter_3.44_source_patches.sh
+          (cd flutter && flutter pub get --enforce-lockfile)
+          flutter_rust_bridge_codegen \
+            --rust-input ./src/flutter_ffi.rs \
+            --dart-output ./flutter/lib/generated_bridge.dart \
+            --c-output ./flutter/macos/Runner/bridge_generated.h
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: rogoremote-macos-bridge
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            source/src/bridge_generated.rs
+            source/src/bridge_generated.io.rs
+            source/flutter/lib/generated_bridge.dart
+            source/flutter/lib/generated_bridge.freezed.dart
+            source/flutter/macos/Runner/bridge_generated.h
+
+  macos-arm64:
+    needs: bridge
+    runs-on: macos-26
+    timeout-minutes: 240
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Verify Apple Silicon runner
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers
+          xcodebuild -version
+
+      - name: Verify source package integrity
+        run: shasum -a 256 -c SHA256SUMS
+
+      - name: Prepare RogoRemote source
+        run: bash scripts/prepare-source-macos.sh source
+
+      - name: Install build dependencies
+        run: |
+          brew install llvm gnu-sed
+          command -v pkg-config || brew install pkg-config
+          echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Install NASM
+        run: |
+          curl -fL \
+            https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip \
+            -o nasm.zip
+          echo "0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75  nasm.zip" \
+            | shasum -a 256 -c -
+          unzip nasm.zip
+          sudo cp nasm-2.16.03/nasm /usr/local/bin/nasm
+          nasm --version
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: "3.44.9"
+          architecture: arm64
+
+      - name: Configure Flutter
+        run: flutter config --no-enable-swift-package-manager
+
+      - name: Apply Flutter compatibility patches
+        working-directory: source
+        run: |
+          bash .github/patches/apply_flutter_3.44_source_patches.sh
+          (cd flutter && flutter pub get --enforce-lockfile)
+
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: "1.81"
+          targets: aarch64-apple-darwin
+          components: rustfmt
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: rogoremote-macos-bridge
+          path: source
+
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: true
+
+      - name: Install ARM64 libraries
+        working-directory: source
+        env:
+          VCPKG_BINARY_SOURCES: clear
+        run: |
+          "$VCPKG_ROOT/vcpkg" install \
+            --triplet arm64-osx \
+            --x-install-root="$VCPKG_ROOT/installed"
+
+      - name: Build RogoRemote
+        working-directory: source
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "12.3"
+        run: |
+          sed -i -e 's/MACOSX_DEPLOYMENT_TARGET=[0-9]*\.[0-9]*/MACOSX_DEPLOYMENT_TARGET=12.3/' build.py
+          sed -i -e "s/platform :osx, '.*'/platform :osx, '12.3'/" flutter/macos/Podfile
+          sed -i -e 's/MACOSX_DEPLOYMENT_TARGET = [0-9]*\.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = 12.3;/' flutter/macos/Runner.xcodeproj/project.pbxproj
+          sed -i -e 's/osx_minimum_system_version = "[0-9]*\.[0-9]*"/osx_minimum_system_version = "12.3"/' Cargo.toml
+          python3 build.py --flutter --hwcodec \
+            --unix-file-copy-paste --screencapturekit
+
+      - name: Verify application
+        working-directory: source
+        run: |
+          APP=flutter/build/macos/Build/Products/Release/RogoRemote.app
+          test -d "$APP"
+          test -s "$APP/Contents/Resources/AppIcon.icns"
+          plutil -lint "$APP/Contents/Info.plist"
+          ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist")
+          test "$ID" = com.rogohosting.rogoremote
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Contents/Info.plist")
+          file "$APP/Contents/MacOS/$EXE"
+          lipo -verify_arch arm64 "$APP/Contents/MacOS/$EXE"
+          codesign -dv --verbose=2 "$APP" || true
+
+      - name: Package pilot application
+        working-directory: source
+        run: |
+          APP=flutter/build/macos/Build/Products/Release/RogoRemote.app
+          mkdir -p pilot-output
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$APP" pilot-output/RogoRemote-macOS-ARM64.zip
+          cd pilot-output
+          shasum -a 256 RogoRemote-macOS-ARM64.zip > SHA256SUMS
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: RogoRemote-macOS-ARM64-Pilot
+          retention-days: 3
+          if-no-files-found: error
+          path: source/pilot-output/

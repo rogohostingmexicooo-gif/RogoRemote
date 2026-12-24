@@ -1,3 +1,4 @@
 patches/*.patch -whitespace -text
 
 patches-x86/*.patch -whitespace -text
+patches-macos/*.patch -whitespace -text
