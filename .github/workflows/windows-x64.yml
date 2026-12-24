@@ -90,12 +90,70 @@ jobs:
         with:
           version: "15.0.6"
 
-      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
-        with:
-          channel: stable
-          flutter-version: "3.24.5"
-          architecture: x64
-          cache: false
+      - name: Install verified Windows Flutter SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+
+          $base = 'https://storage.googleapis.com/flutter_infra_release/releases'
+          $manifest = Invoke-RestMethod -Uri "$base/releases_windows.json"
+
+          $release = @($manifest.releases | Where-Object {
+            $_.version -eq '3.24.5' -and
+            $_.channel -eq 'stable' -and
+            $_.archive -eq 'stable/windows/flutter_windows_3.24.5-stable.zip'
+          })
+
+          if ($release.Count -ne 1) {
+            throw 'Expected Flutter release not found'
+          }
+
+          $expected = $release[0].sha256
+
+          if ($expected -notmatch '^[a-fA-F0-9]{64}$') {
+            throw 'Official Flutter checksum unavailable'
+          }
+
+          $zip = Join-Path $env:RUNNER_TEMP 'flutter-3.24.5.zip'
+          $dest = Join-Path $env:RUNNER_TEMP 'rogoremote-flutter-sdk'
+
+          Invoke-WebRequest -Uri "$base/$($release[0].archive)" -OutFile $zip
+
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+
+          if ($actual -ne $expected) {
+            throw 'Flutter SDK SHA256 mismatch'
+          }
+
+          Write-Host "Flutter SDK SHA256 verified: $actual"
+
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest
+
+          $root = Join-Path $dest 'flutter'
+          $bin = Join-Path $root 'bin'
+          $flutter = Join-Path $bin 'flutter.bat'
+
+          if (!(Test-Path -LiteralPath $flutter -PathType Leaf)) {
+            throw 'Flutter extraction incomplete'
+          }
+
+          if (!(Test-Path -LiteralPath (Join-Path $root '.git'))) {
+            throw 'Flutter Git metadata missing'
+          }
+
+          Add-Content -Path $env:GITHUB_ENV -Value "FLUTTER_ROOT=$root"
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+
+          $env:FLUTTER_ROOT = $root
+          $env:Path = "$bin;$env:Path"
+
+          & $flutter --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Remove-Item -LiteralPath $zip -Force
+
+          Write-Host 'FLUTTER SDK INSTALLATION VERIFIED'
 
       - name: Prepare Windows Flutter engine
         shell: pwsh
