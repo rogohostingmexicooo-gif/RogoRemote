@@ -100,7 +100,20 @@ jobs:
       - name: Prepare Windows Flutter engine
         shell: pwsh
         run: |
-          flutter precache --windows
+          $root = $env:FLUTTER_ROOT
+          if ([string]::IsNullOrWhiteSpace($root)) {
+            throw 'FLUTTER_ROOT is missing'
+          }
+          $flutter = Join-Path $root 'bin/flutter.bat'
+          if (!(Test-Path -LiteralPath $flutter -PathType Leaf)) {
+            throw "Flutter executable not found: $flutter"
+          }
+          $bin = Join-Path $root 'bin'
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+          $env:Path = "$bin;$env:Path"
+          & $flutter --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $flutter precache --windows
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile engine.zip
           $expected = 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e'
@@ -108,21 +121,23 @@ jobs:
             throw 'Flutter engine checksum mismatch'
           }
           Expand-Archive engine.zip -DestinationPath custom-engine
-          $flutter = (Get-Command flutter.bat).Source
-          $root = Split-Path (Split-Path $flutter -Parent) -Parent
           $dest = Join-Path $root 'bin/cache/artifacts/engine/windows-x64-release'
           Copy-Item custom-engine/* $dest -Recurse -Force
 
       - name: Apply Flutter patch
         shell: bash
         run: |
-          ROOT="$(dirname "$(dirname "$(which flutter)")")"
+          ROOT="$(cygpath -u "$FLUTTER_ROOT")"
           PATCH="$(pwd)/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
           git -C "$ROOT" apply "$PATCH"
 
       - name: Restore Flutter dependencies
         working-directory: upstream/flutter
-        run: flutter pub get --enforce-lockfile
+        shell: pwsh
+        run: |
+          $flutter = Join-Path $env:FLUTTER_ROOT 'bin/flutter.bat'
+          & $flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
         with:
