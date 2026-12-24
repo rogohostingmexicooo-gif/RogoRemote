@@ -61,7 +61,7 @@ index 0127e0d..b3b789e 100644
  
  [target.'cfg(target_os="windows")'.build-dependencies]
 diff --git a/src/common.rs b/src/common.rs
-index b017dd1..2841c58 100644
+index b017dd1..0642bb7 100644
 --- a/src/common.rs
 +++ b/src/common.rs
 @@ -1186,6 +1186,12 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
@@ -101,6 +101,42 @@ index b017dd1..2841c58 100644
      #[cfg(windows)]
      if let Ok(lic) = crate::platform::windows::get_license_from_exe_name() {
          if !lic.key.is_empty() {
+@@ -2614,6 +2630,11 @@ pub fn get_dst_align_rgba() -> usize {
+ }
+ 
+ pub fn read_custom_client(config: &str) {
++    // RogoRemote uses its own embedded configuration.
++    if config::APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++        return;
++    }
++
+     let Ok(data) = decode64(config) else {
+         log::error!("Failed to decode custom client config");
+         return;
+diff --git a/src/platform/windows.rs b/src/platform/windows.rs
+index ade1629..d471c70 100644
+--- a/src/platform/windows.rs
++++ b/src/platform/windows.rs
+@@ -1665,6 +1665,9 @@ fn get_after_install(
+ }
+ 
+ pub fn install_me(options: &str, path: String, silent: bool, debug: bool) -> ResultType<()> {
++    if hbb_common::config::is_disable_installation() {
++        bail!("Permanent installation is disabled");
++    }
+     // MSI and EXE installations use different registry layouts, so MSI-to-EXE upgrades are not supported.
+     let (installed_subkey, _, _, _) = get_install_info();
+     if get_windows_installer_state(&installed_subkey)? == Some(true) {
+@@ -3480,6 +3483,9 @@ copy /Y \"%RUSTDESK_OUTPUT_DIR%\\{app_name} Tray.lnk\" \"%PROGRAMDATA%\\Microsof
+ }
+ 
+ pub fn install_service() -> bool {
++    if hbb_common::config::is_disable_installation() {
++        return false;
++    }
+     let Some(_installing) = crate::platform::InstallingService::try_new() else {
+         log::trace!("Service installation is already in progress");
+         return true;
 diff --git a/src/rendezvous_mediator.rs b/src/rendezvous_mediator.rs
 index 1b07201..fd5f637 100644
 --- a/src/rendezvous_mediator.rs

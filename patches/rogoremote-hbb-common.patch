@@ -1,8 +1,8 @@
 diff --git a/src/config.rs b/src/config.rs
-index 3a84920..bfeab7b 100644
+index 3a84920..c47128c 100644
 --- a/src/config.rs
 +++ b/src/config.rs
-@@ -66,9 +66,9 @@ lazy_static::lazy_static! {
+@@ -66,14 +66,20 @@ lazy_static::lazy_static! {
      static ref LOCAL_CONFIG: RwLock<LocalConfig> = RwLock::new(LocalConfig::load());
      static ref STATUS: RwLock<Status> = RwLock::new(Status::load());
      static ref ONLINE: Mutex<HashMap<String, i64>> = Default::default();
@@ -14,7 +14,19 @@ index 3a84920..bfeab7b 100644
      static ref KEY_PAIR: Mutex<Option<KeyPair>> = Default::default();
      static ref USER_DEFAULT_CONFIG: RwLock<(UserDefaultConfig, Instant)> = RwLock::new((UserDefaultConfig::load(), Instant::now()));
      pub static ref NEW_STORED_PEER_CONFIG: Mutex<HashSet<String>> = Default::default();
-@@ -113,8 +113,8 @@ const CHARS: &[char] = &[
+     pub static ref DEFAULT_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+-    pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
++    pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new({
++        let mut settings = HashMap::new();
++        settings.insert("approve-mode".to_owned(), "click".to_owned());
++        settings.insert("verification-method".to_owned(), "use-temporary-password".to_owned());
++        settings.insert("temporary-password-length".to_owned(), "10".to_owned());
++        settings
++    });
+     pub static ref DEFAULT_DISPLAY_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+     pub static ref OVERWRITE_DISPLAY_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+     pub static ref DEFAULT_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+@@ -113,8 +119,8 @@ const CHARS: &[char] = &[
      'm', 'n', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
  ];
  
@@ -25,7 +37,7 @@ index 3a84920..bfeab7b 100644
  
  pub const RENDEZVOUS_PORT: i32 = 21116;
  pub const RELAY_PORT: i32 = 21117;
-@@ -1069,6 +1069,11 @@ impl Config {
+@@ -1069,6 +1075,11 @@ impl Config {
      }
  
      pub fn get_rendezvous_server() -> String {
@@ -37,7 +49,7 @@ index 3a84920..bfeab7b 100644
          let mut rendezvous_server = EXE_RENDEZVOUS_SERVER.read().unwrap().clone();
          if rendezvous_server.is_empty() {
              rendezvous_server = Self::get_option("custom-rendezvous-server");
-@@ -1092,6 +1097,11 @@ impl Config {
+@@ -1092,6 +1103,11 @@ impl Config {
      }
  
      pub fn get_rendezvous_servers() -> Vec<String> {
@@ -49,6 +61,46 @@ index 3a84920..bfeab7b 100644
          let s = EXE_RENDEZVOUS_SERVER.read().unwrap().clone();
          if !s.is_empty() {
              return vec![s];
+@@ -1323,6 +1339,9 @@ impl Config {
+     }
+ 
+     pub fn no_register_device() -> bool {
++        if APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++            return true;
++        }
+         BUILTIN_SETTINGS
+             .read()
+             .unwrap()
+@@ -1332,6 +1351,9 @@ impl Config {
+     }
+ 
+     pub fn is_disable_change_permanent_password() -> bool {
++        if APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++            return true;
++        }
+         BUILTIN_SETTINGS
+             .read()
+             .unwrap()
+@@ -2945,6 +2967,9 @@ fn is_some_hard_opton(name: &str) -> bool {
+ 
+ #[inline]
+ pub fn is_disable_tcp_listen() -> bool {
++    if APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++        return true;
++    }
+     is_some_hard_opton("disable-tcp-listen")
+ }
+ 
+@@ -2965,6 +2990,9 @@ pub fn is_disable_account() -> bool {
+ 
+ #[inline]
+ pub fn is_disable_installation() -> bool {
++    if APP_NAME.read().unwrap().as_str() == "RogoRemote" {
++        return true;
++    }
+     is_some_hard_opton("disable-installation")
+ }
+ 
 diff --git a/src/password_security.rs b/src/password_security.rs
 index 3f5f324..9ca17ca 100644
 --- a/src/password_security.rs
