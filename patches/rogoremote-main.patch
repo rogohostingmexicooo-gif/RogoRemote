@@ -13,6 +13,366 @@ index b517ee8..ae42c5f 100644
  OriginalFilename = "rustdesk.exe"
  
  [target.'cfg(target_os="windows")'.build-dependencies]
+diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
+index ec7ab98..e4c6752 100644
+--- a/flutter/lib/common.dart
++++ b/flutter/lib/common.dart
+@@ -3848,7 +3848,7 @@ class _LogoState extends State<_Logo> {
+             },
+           );
+           return Container(
+-            constraints: BoxConstraints(maxWidth: 300, maxHeight: 60),
++            constraints: BoxConstraints(maxWidth: 180, maxHeight: 115),
+             child: image,
+           ).marginOnly(left: 12, right: 12, top: 12);
+         }
+diff --git a/flutter/lib/consts.dart b/flutter/lib/consts.dart
+index 3064a91..ca76dcb 100644
+--- a/flutter/lib/consts.dart
++++ b/flutter/lib/consts.dart
+@@ -377,7 +377,7 @@ extension StringExtension on String {
+   String get nonBreaking => replaceAll(' ', String.fromCharCode($nbsp));
+ }
+ 
+-const Size kConnectionManagerWindowSizeClosedChat = Size(300, 490);
++const Size kConnectionManagerWindowSizeClosedChat = Size(380, 620);
+ const Size kConnectionManagerWindowSizeOpenChat = Size(700, 490);
+ // Tabbar transition duration, now we remove the duration
+ const Duration kTabTransitionDuration = Duration.zero;
+diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
+index 71e3ede..77a203e 100644
+--- a/flutter/lib/desktop/pages/desktop_home_page.dart
++++ b/flutter/lib/desktop/pages/desktop_home_page.dart
+@@ -80,18 +80,54 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+     final isOutgoingOnly = bind.isOutgoingOnly();
+     final children = <Widget>[
+       if (!isOutgoingOnly) buildPresetPasswordWarning(),
+-      if (bind.isCustomClient())
+-        Align(
+-          alignment: Alignment.center,
+-          child: loadPowered(context),
++      Padding(
++        padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
++        child: Column(
++          children: [
++            Image.asset(
++              'assets/logo.png',
++              width: 112,
++              height: 112,
++              fit: BoxFit.contain,
++              errorBuilder: (context, error, stackTrace) =>
++                  const Icon(Icons.support_agent, size: 72),
++            ),
++            const SizedBox(height: 10),
++            Text(
++              'RogoRemote',
++              textAlign: TextAlign.center,
++              style: Theme.of(context).textTheme.titleLarge?.copyWith(
++                fontWeight: FontWeight.bold,
++              ),
++            ),
++            const SizedBox(height: 5),
++            Text(
++              'Soporte tecnico RogoHosting',
++              textAlign: TextAlign.center,
++              style: Theme.of(context).textTheme.bodySmall,
++            ),
++          ],
+         ),
+-      Align(
+-        alignment: Alignment.center,
+-        child: loadLogo(),
+       ),
+       buildTip(context),
+       if (!isOutgoingOnly) buildIDBoard(context),
+-      if (!isOutgoingOnly) buildPasswordBoard(context),
++      if (!isOutgoingOnly)
++        Padding(
++          padding: const EdgeInsets.all(12),
++          child: Row(
++            children: [
++              const Icon(Icons.verified_user_outlined,
++                  color: Colors.green, size: 20),
++              const SizedBox(width: 8),
++              Expanded(
++                child: Text(
++                  'Solo con tu autorizaci\u00f3n',
++                  style: Theme.of(context).textTheme.bodySmall,
++                ),
++              ),
++            ],
++          ),
++        ),
+       FutureBuilder<Widget>(
+         future: Future.value(
+             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
+@@ -129,7 +165,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+     return ChangeNotifierProvider.value(
+       value: gFFI.serverModel,
+       child: Container(
+-        width: isIncomingOnly ? 280.0 : 200.0,
++        width: isIncomingOnly ? 280.0 : 260.0,
+         color: Theme.of(context).colorScheme.background,
+         child: Stack(
+           children: [
+@@ -211,7 +247,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+                       crossAxisAlignment: CrossAxisAlignment.start,
+                       children: [
+                         Text(
+-                          translate("ID"),
++                          'Tu ID',
+                           style: TextStyle(
+                               fontSize: 14,
+                               color: Theme.of(context)
+@@ -220,7 +256,33 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+                                   ?.color
+                                   ?.withOpacity(0.5)),
+                         ).marginOnly(top: 5),
+-                        buildPopupMenu(context)
++                        Row(
++                          mainAxisSize: MainAxisSize.min,
++                          children: [
++                            InkWell(
++                              onTap: () {
++                                Clipboard.setData(
++                                  ClipboardData(text: model.serverId.text),
++                                );
++                                showToast(translate("Copied"));
++                              },
++                              child: Tooltip(
++                                message: translate("Copy"),
++                                child: const Row(
++                                  mainAxisSize: MainAxisSize.min,
++                                  children: [
++                                    Icon(Icons.copy, size: 14),
++                                    SizedBox(width: 4),
++                                    Text('Copiar ID',
++                                        style: TextStyle(fontSize: 11)),
++                                  ],
++                                ),
++                              ),
++                            ),
++                            const SizedBox(width: 5),
++                            buildPopupMenu(context),
++                          ],
++                        )
+                       ],
+                     ),
+                   ),
+@@ -412,7 +474,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+           ),
+           if (!isOutgoingOnly)
+             Text(
+-              translate("desk_tip"),
++              'Comparte tu ID con nuestro equipo de soporte.',
+               overflow: TextOverflow.clip,
+               style: Theme.of(context).textTheme.bodySmall,
+             ),
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index 77d445f..48ab446 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -2641,13 +2641,46 @@ class _AboutState extends State<_About> {
+       final scrollController = ScrollController();
+       return SingleChildScrollView(
+         controller: scrollController,
+-        child: _Card(title: translate('About RustDesk'), children: [
++        child: _Card(title: 'Acerca de RogoRemote', children: [
+           Column(
+             crossAxisAlignment: CrossAxisAlignment.start,
+             children: [
+               const SizedBox(
+                 height: 8.0,
+               ),
++              const Text(
++                'RogoRemote - Soporte tecnico RogoHosting',
++                style: TextStyle(fontWeight: FontWeight.bold),
++              ),
++              const Text(
++                'Aplicacion modificada basada en RustDesk.',
++              ),
++              const Text(
++                'Licencia GNU AGPL v3. Sin garantia, salvo la exigida '
++                'por la ley. Puede redistribuirse bajo esta licencia.',
++              ),
++              InkWell(
++                onTap: () {
++                  launchUrlString(
++                    'https://www.gnu.org/licenses/agpl-3.0.html',
++                  );
++                },
++                child: const Text(
++                  'Consultar licencia AGPL v3',
++                  style: linkStyle,
++                ),
++              ),
++              InkWell(
++                onTap: () {
++                  launchUrlString(
++                    'https://github.com/rogohostingmexicooo-gif/RogoRemote',
++                  );
++                },
++                child: const Text(
++                  'Repositorio del proyecto RogoRemote',
++                  style: linkStyle,
++                ),
++              ),
+               SelectionArea(
+                   child: Text('${translate('Version')}: $version')
+                       .marginSymmetric(vertical: 4.0)),
+diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
+index eeb51b6..4da1236 100644
+--- a/flutter/lib/desktop/pages/server_page.dart
++++ b/flutter/lib/desktop/pages/server_page.dart
+@@ -1081,6 +1081,67 @@ class _CmControlPanel extends StatelessWidget {
+     return Column(
+       mainAxisAlignment: MainAxisAlignment.end,
+       children: [
++        Padding(
++          padding: const EdgeInsets.all(8),
++          child: Text(
++            'Solicitud de asistencia remota',
++            textAlign: TextAlign.center,
++            style: Theme.of(context).textTheme.titleMedium,
++          ),
++        ),
++        Padding(
++          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
++          child: Text(
++            'Acepta solamente si reconoces al solicitante.',
++            textAlign: TextAlign.center,
++            style: Theme.of(context).textTheme.bodySmall,
++          ),
++        ),
++        if (client.type_() == ClientType.remote)
++          Padding(
++            padding: const EdgeInsets.symmetric(
++                horizontal: 12, vertical: 4),
++            child: Column(
++              crossAxisAlignment: CrossAxisAlignment.start,
++              children: [
++                const Text(
++                  'Permisos de la conexi\u00f3n',
++                  style: TextStyle(
++                    fontWeight: FontWeight.w600,
++                    fontSize: 12,
++                  ),
++                ),
++                const SizedBox(height: 4),
++                for (final permission in <String, bool>{
++                  'Teclado y rat\u00f3n': client.keyboard,
++                  'Archivos (copiar y pegar)': client.file,
++                  'Portapapeles': client.clipboard,
++                  'Audio': client.audio,
++                  'Reinicio remoto': client.restart,
++                }.entries)
++                  Row(
++                    children: [
++                      Icon(
++                        permission.value
++                            ? Icons.check_circle_outline
++                            : Icons.block,
++                        size: 14,
++                        color: permission.value
++                            ? Colors.green
++                            : Colors.grey,
++                      ),
++                      const SizedBox(width: 6),
++                      Expanded(
++                        child: Text(
++                          permission.key,
++                          style: const TextStyle(fontSize: 11),
++                        ),
++                      ),
++                    ],
++                  ),
++              ],
++            ),
++          ),
+         Offstage(
+           offstage: !showElevation || !showAccept,
+           child: buildButton(context, color: Colors.green[700], onClick: () {
+@@ -1106,7 +1167,7 @@ class _CmControlPanel extends StatelessWidget {
+                   children: [
+                     buildButton(
+                       context,
+-                      color: MyTheme.accent,
++                      color: Colors.green[700],
+                       onClick: () {
+                         handleAccept(context);
+                         windowManager.minimize();
+@@ -1120,11 +1181,10 @@ class _CmControlPanel extends StatelessWidget {
+             Expanded(
+               child: buildButton(
+                 context,
+-                color: Colors.transparent,
+-                border: Border.all(color: Colors.grey),
++                color: Colors.red[700],
+                 onClick: handleDisconnect,
+-                text: 'Cancel',
+-                textColor: null,
++                text: 'Rechazar',
++                textColor: Colors.white,
+               ),
+             ),
+           ],
+@@ -1161,7 +1221,7 @@ class _CmControlPanel extends StatelessWidget {
+     }
+     final borderRadius = BorderRadius.circular(10.0);
+     final btn = Container(
+-      height: 28,
++      height: 34,
+       decoration: BoxDecoration(
+           color: color, borderRadius: borderRadius, border: border),
+       child: InkWell(
+diff --git a/flutter/lib/desktop/widgets/windows_cm_window_position.dart b/flutter/lib/desktop/widgets/windows_cm_window_position.dart
+index 52daf73..3676e53 100644
+--- a/flutter/lib/desktop/widgets/windows_cm_window_position.dart
++++ b/flutter/lib/desktop/widgets/windows_cm_window_position.dart
+@@ -11,7 +11,7 @@ Future<void> setWindowsCmWindowBounds(Size size) async {
+   }
+   final screen = window?.screen;
+   if (window == null || screen == null) {
+-    await windowManager.setSizeAlignment(size, Alignment.topRight);
++    await windowManager.setSizeAlignment(size, Alignment.center);
+     return;
+   }
+ 
+@@ -19,8 +19,10 @@ Future<void> setWindowsCmWindowBounds(Size size) async {
+   final scaledSize = size * window.scaleFactor;
+   await windowManager.setBounds(
+     Rect.fromLTWH(
+-      screen.visibleFrame.right - scaledSize.width,
+-      screen.visibleFrame.top,
++      screen.visibleFrame.left +
++          (screen.visibleFrame.width - scaledSize.width) / 2,
++      screen.visibleFrame.top +
++          (screen.visibleFrame.height - scaledSize.height) / 2,
+       scaledSize.width,
+       scaledSize.height,
+     ),
+diff --git a/flutter/lib/main.dart b/flutter/lib/main.dart
+index 09250a8..bf1fcf8 100644
+--- a/flutter/lib/main.dart
++++ b/flutter/lib/main.dart
+@@ -316,7 +316,7 @@ showCmWindow({bool isStartup = false}) async {
+     ]);
+     // ensure initial window size to be changed
+     await windowManager.setSizeAlignment(
+-        kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
++        kConnectionManagerWindowSizeClosedChat, Alignment.center);
+     _isCmReadyToShow = true;
+   } else if (_isCmReadyToShow) {
+     if (await windowManager.getOpacity() != 1) {
+@@ -324,7 +324,7 @@ showCmWindow({bool isStartup = false}) async {
+       await windowManager.focus();
+       await windowManager.minimize(); //needed
+       await windowManager.setSizeAlignment(
+-          kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
++          kConnectionManagerWindowSizeClosedChat, Alignment.center);
+       windowOnTop(null);
+     }
+   }
 diff --git a/flutter/windows/runner/Runner.rc b/flutter/windows/runner/Runner.rc
 index 88d1854..1294c8a 100644
 --- a/flutter/windows/runner/Runner.rc
