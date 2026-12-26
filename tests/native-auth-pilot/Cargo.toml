@@ -11,4 +11,4 @@ rand = "=0.8.5"
 security-framework = "=2.10.0"
 
 [target.'cfg(windows)'.dependencies]
-winapi = { version = "=0.3.9", features = ["dpapi", "wincrypt", "winbase", "minwindef", "errhandlingapi", "fileapi", "minwinbase", "winerror", "winnt"] }
+winapi = { version = "=0.3.9", features = ["accctrl", "aclapi", "dpapi", "errhandlingapi", "fileapi", "handleapi", "minwinbase", "minwindef", "processthreadsapi", "securitybaseapi", "userenv", "winbase", "wincrypt", "winerror", "winnt"] }
