@@ -87,6 +87,7 @@ dependencies = [
 name = "rogoremote-persistent-auth"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "rand",
  "security-framework",
  "winapi",

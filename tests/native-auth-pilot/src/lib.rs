@@ -21,6 +21,7 @@ pub trait CredentialStore: Send {
 
 pub struct PersistentAuth<S: CredentialStore> {
     store: Mutex<S>,
+    process_lock: Option<std::path::PathBuf>,
 }
 
 fn storage_error() -> io::Error {
@@ -47,12 +48,21 @@ impl<S: CredentialStore> PersistentAuth<S> {
     pub fn new(store: S) -> Self {
         Self {
             store: Mutex::new(store),
+            process_lock: None,
         }
     }
 
     pub fn get_or_create(&self)
         -> io::Result<String>
     {
+        let _process_guard = match &self.process_lock {
+            Some(path) => Some(process_lock::ProcessLock::acquire(
+                path,
+                std::time::Duration::from_secs(5),
+            )?),
+            None => None,
+        };
+
         let store = self.store.lock()
             .map_err(|_| storage_error())?;
 
@@ -95,6 +105,14 @@ impl<S: CredentialStore> PersistentAuth<S> {
     pub fn rotate_manually(&self)
         -> io::Result<String>
     {
+        let _process_guard = match &self.process_lock {
+            Some(path) => Some(process_lock::ProcessLock::acquire(
+                path,
+                std::time::Duration::from_secs(5),
+            )?),
+            None => None,
+        };
+
         let store = self.store.lock()
             .map_err(|_| storage_error())?;
 
@@ -399,3 +417,15 @@ pub mod storage;
 
 #[cfg(windows)]
 pub mod windows;
+
+pub mod process_lock;
+
+impl<S: CredentialStore> PersistentAuth<S> {
+    pub fn with_process_lock(
+        mut self,
+        path: std::path::PathBuf,
+    ) -> Self {
+        self.process_lock = Some(path);
+        self
+    }
+}
