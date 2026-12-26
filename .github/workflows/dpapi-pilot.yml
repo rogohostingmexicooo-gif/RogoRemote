@@ -1,0 +1,53 @@
+name: RogoRemote DPAPI Pilot
+
+on:
+  push:
+    branches:
+      - pilot-dpapi-v1091j
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rogoremote-dpapi-pilot
+  cancel-in-progress: false
+
+jobs:
+  windows-dpapi:
+    runs-on: windows-2022
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: tests/dpapi-pilot
+
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Prepare Rust
+        run: |
+          rustup toolchain install 1.81.0 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          rustup run 1.81.0 rustc --version
+
+      - name: Native Windows DPAPI tests
+        run: |
+          rustup run 1.81.0 cargo test --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Release compilation
+        run: |
+          rustup run 1.81.0 cargo build --release --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Final verification
+        run: |
+          Write-Host "DPAPI_WINDOWS_NATIVE_OK"
+          Write-Host "NO_REAL_CREDENTIALS"
+          Write-Host "NO_RELEASE_PUBLICATION"
