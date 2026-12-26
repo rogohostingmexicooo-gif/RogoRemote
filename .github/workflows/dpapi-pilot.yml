@@ -46,6 +46,18 @@ jobs:
           rustup run 1.81.0 cargo build --release --locked --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Native persistent authentication
+        working-directory: tests/native-auth-pilot
+        run: |
+          rustup run 1.81.0 cargo test --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Persistent authentication release
+        working-directory: tests/native-auth-pilot
+        run: |
+          rustup run 1.81.0 cargo build --release --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Final verification
         run: |
           Write-Host "DPAPI_WINDOWS_NATIVE_OK"
