@@ -98,3 +98,6 @@ mod tests {
 
 #[cfg(windows)]
 pub mod dpapi;
+
+#[cfg(windows)]
+pub mod storage;
