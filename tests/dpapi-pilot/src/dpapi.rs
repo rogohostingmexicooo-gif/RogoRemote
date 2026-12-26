@@ -5,12 +5,10 @@ use std::slice;
 use winapi::um::dpapi::{
     CryptProtectData,
     CryptUnprotectData,
-};
-
-use winapi::um::wincrypt::{
-    DATA_BLOB,
     CRYPTPROTECT_UI_FORBIDDEN,
 };
+
+use winapi::um::wincrypt::DATA_BLOB;
 
 use winapi::um::winbase::LocalFree;
 
