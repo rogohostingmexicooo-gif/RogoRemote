@@ -361,7 +361,7 @@ fn create_private_directory(directory: &Path, current: &CurrentSid) -> io::Resul
     let mut descriptor: PSECURITY_DESCRIPTOR = null_mut();
     if unsafe {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            wide.as_ptr(), SDDL_REVISION_1, &mut descriptor, null_mut()
+            wide.as_ptr(), u32::from(SDDL_REVISION_1), &mut descriptor, null_mut()
         )
     } == 0 {
         return Err(io::Error::last_os_error());
