@@ -1,0 +1,46 @@
+name: RogoRemote V1093 Native Windows
+
+on:
+  push:
+    branches:
+      - pilot-native-v1093c
+
+permissions:
+  contents: read
+
+jobs:
+  windows-native:
+    runs-on: windows-2022
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: tests/native-auth-v1093
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Prepare Rust
+        run: |
+          rustup toolchain install 1.81.0 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.81.0 --version
+
+      - name: Native Windows authentication tests
+        run: |
+          cargo +1.81.0 test --locked -- --test-threads=1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Release compilation
+        run: |
+          cargo +1.81.0 build --release --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Final verification
+        run: |
+          Write-Host "V1093_WINDOWS_NATIVE_OK"
+          Write-Host "NO_REAL_CREDENTIALS"
+          Write-Host "NO_RELEASE_PUBLICATION"
