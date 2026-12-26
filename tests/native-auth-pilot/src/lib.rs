@@ -429,3 +429,6 @@ impl<S: CredentialStore> PersistentAuth<S> {
         self
     }
 }
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub mod host_access;
