@@ -47,9 +47,16 @@ for name, expected in sorted(manifest.items()):
 
     data = source.read_bytes()
 
-    assert digest(data) == expected["candidate"], (
-        "Candidate checksum mismatch: " + name
-    )
+    if digest(data) != expected["candidate"]:
+        normalized = data.replace(b"\r\n", b"\n")
+
+        assert digest(normalized) == expected["candidate"], (
+            "Candidate checksum mismatch: " + name
+        )
+
+        data = normalized
+
+        print("Verified CRLF normalization:", name)
 
     if expected["original"] is None:
         assert not target.exists(), (
