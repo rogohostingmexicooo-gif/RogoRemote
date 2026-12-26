@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rogoremote-windows-x64
+  group: rogoremote-windows-x64-v1092-pilot
   cancel-in-progress: false
 
 jobs:
@@ -22,6 +22,11 @@ jobs:
 
       - name: Prepare RogoRemote source
         run: bash scripts/prepare-source.sh upstream
+
+      - name: Apply verified RogoRemote V1092 changes
+        working-directory: .
+        shell: bash
+        run: python3 -I -B scripts/apply-v1092-overlay.py upstream
 
       - name: Install prerequisites
         run: |
@@ -80,6 +85,11 @@ jobs:
         working-directory: .
         shell: bash
         run: bash scripts/prepare-source.sh upstream
+
+      - name: Apply verified RogoRemote V1092 changes
+        working-directory: .
+        shell: bash
+        run: python -I -B scripts/apply-v1092-overlay.py upstream
 
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
@@ -253,7 +263,7 @@ jobs:
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: RogoRemote-Windows-x64-Pilot
+          name: RogoRemote-Windows-x64-V1092-Pilot
           path: upstream/dist/
           retention-days: 3
           if-no-files-found: error
