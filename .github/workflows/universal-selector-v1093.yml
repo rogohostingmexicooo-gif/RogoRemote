@@ -1,0 +1,109 @@
+name: RogoRemote Universal V1093 Pilot Tests
+
+on:
+  push:
+    branches: [pilot-universal-v1093]
+    paths:
+      - 'selector-universal/**'
+      - '.github/workflows/universal-selector-v1093.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rogoremote-universal-v1093-tests
+  cancel-in-progress: false
+
+jobs:
+  universal-tests:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: selector-universal
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Locate Visual Studio
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw "Visual Studio not found" }
+          $dev = Join-Path $vs "Common7\Tools\VsDevCmd.bat"
+          if (!(Test-Path $dev)) { throw "VsDevCmd not found" }
+          "ROGO_VSDEV=$dev" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Compile harmless x86 fixture
+        shell: cmd
+        run: |
+          call "%ROGO_VSDEV%" -arch=x86 -host_arch=x64
+          if errorlevel 1 exit /b 1
+          cl /nologo /TC /std:c11 /W4 /O2 /MT /GS /DROGO_STUB_EXIT=32 test_stub.c /Fe:dummy-x86.exe
+          if errorlevel 1 exit /b 1
+
+      - name: Compile harmless x64 fixture
+        shell: cmd
+        run: |
+          call "%ROGO_VSDEV%" -arch=x64 -host_arch=x64
+          if errorlevel 1 exit /b 1
+          cl /nologo /TC /std:c11 /W4 /O2 /MT /GS /DROGO_STUB_EXIT=64 test_stub.c /Fe:dummy-x64.exe
+          if errorlevel 1 exit /b 1
+
+      - name: Verify fixture payloads
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $hash32 = (Get-FileHash dummy-x86.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $hash64 = (Get-FileHash dummy-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          python -I -B prepare_payloads.py --x86 dummy-x86.exe --sha-x86 $hash32 --x64 dummy-x64.exe --sha-x64 $hash64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test selector policy and embedded fixtures
+        shell: cmd
+        run: |
+          call "%ROGO_VSDEV%" -arch=x86 -host_arch=x64
+          if errorlevel 1 exit /b 1
+          cl /nologo /TC /std:c11 /W4 /O2 /MT /GS /guard:cf test_policy.c /Fe:test_policy.exe
+          if errorlevel 1 exit /b 1
+          test_policy.exe
+          if errorlevel 1 exit /b 1
+          rc /nologo /fo selector.res selector.rc
+          if errorlevel 1 exit /b 1
+          cl /nologo /TC /std:c11 /W4 /O2 /MT /GS /guard:cf /DROGO_TEST test_payload.c payload_windows.c selector.res /Fe:test_payload.exe /link shell32.lib advapi32.lib bcrypt.lib kernel32.lib user32.lib /DYNAMICBASE /NXCOMPAT /GUARD:CF /MANIFEST:NO
+          if errorlevel 1 exit /b 1
+          test_payload.exe
+          if errorlevel 1 exit /b 1
+
+      - name: Compile universal selector with fixtures only
+        shell: cmd
+        run: |
+          call "%ROGO_VSDEV%" -arch=x86 -host_arch=x64
+          if errorlevel 1 exit /b 1
+          cl /nologo /c /TC /std:c11 /W4 /O2 /MT /GS /guard:cf selector_windows.c payload_windows.c
+          if errorlevel 1 exit /b 1
+          link /NOLOGO selector_windows.obj payload_windows.obj selector.res user32.lib kernel32.lib shell32.lib advapi32.lib bcrypt.lib /OUT:RogoRemote-Fixture-Test.exe /SUBSYSTEM:WINDOWS,6.01 /MACHINE:X86 /DYNAMICBASE /NXCOMPAT /GUARD:CF /MANIFEST:NO
+          if errorlevel 1 exit /b 1
+          dumpbin /headers RogoRemote-Fixture-Test.exe
+          if errorlevel 1 exit /b 1
+          mt.exe -nologo -inputresource:RogoRemote-Fixture-Test.exe;#1 -out:embedded.manifest
+          if errorlevel 1 exit /b 1
+
+      - name: Verify PE32 selector and execution level
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $b = [IO.File]::ReadAllBytes((Resolve-Path RogoRemote-Fixture-Test.exe).Path)
+          if ($b.Length -lt 512 -or [BitConverter]::ToUInt16($b,0) -ne 0x5A4D) { throw "Invalid executable" }
+          $off = [BitConverter]::ToInt32($b,60)
+          if ($off -lt 64 -or $off -gt ($b.Length-26)) { throw "Invalid PE offset" }
+          if ([BitConverter]::ToUInt32($b,$off) -ne 0x4550 -or [BitConverter]::ToUInt16($b,$off+4) -ne 0x14c -or [BitConverter]::ToUInt16($b,$off+24) -ne 0x10b) { throw "Not PE32" }
+          [xml]$manifest = Get-Content embedded.manifest -Raw
+          $level = $manifest.SelectSingleNode("//*[local-name()='requestedExecutionLevel']")
+          if (!$level -or $level.level -ne "asInvoker" -or $level.uiAccess -ne "false") { throw "Unexpected execution level" }
+          Write-Host "V1093_UNIVERSAL_FIXTURE_OK"
+          Write-Host "NO_REAL_REMOTE_ENGINES"
+          Write-Host "NO_RELEASE_PUBLICATION"
