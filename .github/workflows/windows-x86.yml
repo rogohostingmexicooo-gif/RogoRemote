@@ -131,7 +131,7 @@ jobs:
           Get-AuthenticodeSignature dist/RogoRemote-x86.exe
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        if: ${{ false }}
+        if: ${{ github.ref == 'refs/heads/pilot-windows-x86-v1093' }}
         with:
           name: RogoRemote-Windows-x86-V1093-Pilot
           path: upstream/dist/
