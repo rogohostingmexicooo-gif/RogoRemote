@@ -1,0 +1,83 @@
+name: RogoRemote V1093 Native Windows x86
+
+on:
+  push:
+    branches: [pilot-windows-x86-v1093]
+    paths:
+      - 'overlays/v1093-x86/**'
+      - '.github/workflows/native-auth-v1093-x86.yml'
+      - 'scripts/test-v1093-x86.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rogoremote-native-v1093-x86
+  cancel-in-progress: false
+
+jobs:
+  windows-native-x86:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain:
+          - '1.81.0-x86_64-pc-windows-msvc'
+          - 'nightly-2023-10-13-i686-pc-windows-msvc'
+    env:
+      TOOLCHAIN: ${{ matrix.toolchain }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Verify candidate and extract policy test
+        shell: pwsh
+        run: |
+          python -I -B scripts/test-v1093-x86.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare Rust for i686
+        shell: pwsh
+        run: |
+          rustup toolchain install "$env:TOOLCHAIN" --profile minimal --target i686-pc-windows-msvc --force-non-host
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc "+$env:TOOLCHAIN" -vV
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Native Windows i686 authentication tests
+        shell: pwsh
+        run: |
+          $crate = "overlays/v1093-x86/files/libs/hbb_common/rogoremote_persistent_auth"
+          cargo "+$env:TOOLCHAIN" test --manifest-path "$crate/Cargo.toml" --target i686-pc-windows-msvc --locked -- --test-threads=1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo "+$env:TOOLCHAIN" build --release --manifest-path "$crate/Cargo.toml" --target i686-pc-windows-msvc --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc "+$env:TOOLCHAIN" --edition=2021 --target i686-pc-windows-msvc --test verified-x86-policy.rs -o policy-x86.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\policy-x86.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc "+$env:TOOLCHAIN" --edition=2021 --target i686-pc-windows-msvc --test overlays/v1093-x86/files/src/client/rogoremote_display_name.rs -o identity-x86.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\identity-x86.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify binaries are PE32 x86
+        shell: pwsh
+        run: |
+          $crate = "overlays/v1093-x86/files/libs/hbb_common/rogoremote_persistent_auth"
+          $paths = @(Get-ChildItem "$crate/target/i686-pc-windows-msvc/debug/deps" -Filter *.exe -File)
+          if ($paths.Count -lt 4) { throw "Missing native test binaries" }
+          $paths += @(Get-Item policy-x86.exe, identity-x86.exe)
+          foreach ($item in $paths) {
+            $bytes = [IO.File]::ReadAllBytes($item.FullName)
+            if ($bytes.Length -lt 64 -or [BitConverter]::ToUInt16($bytes,0) -ne 0x5A4D) { throw "Invalid executable" }
+            $off = [BitConverter]::ToInt32($bytes,60)
+            if ($off -lt 0 -or $off -gt ($bytes.Length - 26)) { throw "Invalid PE offset" }
+            if ([BitConverter]::ToUInt32($bytes,$off) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes,$off+4) -ne 0x14c -or [BitConverter]::ToUInt16($bytes,$off+24) -ne 0x10b) { throw "Not PE32 i686" }
+            Write-Host "PE32_NATIVE_TEST_OK: $($item.Name)"
+          }
+          Write-Host "V1093_X86_NATIVE_OK"
+          Write-Host "NO_REAL_CREDENTIALS"
+          Write-Host "NO_RELEASE_PUBLICATION"

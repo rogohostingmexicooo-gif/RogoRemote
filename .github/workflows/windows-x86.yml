@@ -30,6 +30,12 @@ jobs:
         run: |
           bash scripts/prepare-source-x86.sh upstream
 
+      - name: Apply verified RogoRemote V1093 x86 changes
+        working-directory: .
+        shell: bash
+        run: |
+          python -I -B scripts/apply-v1093-x86-overlay.py upstream
+
       - name: Install LLVM x86
         uses: rustdesk-org/install-llvm-action-32bit@6aa7d9ad3df84dff01cd4596dd0fc880a7f47fce
         with:
@@ -127,7 +133,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: ${{ false }}
         with:
-          name: RogoRemote-Windows-x86-Pilot
+          name: RogoRemote-Windows-x86-V1093-Pilot
           path: upstream/dist/
           retention-days: 3
           if-no-files-found: error

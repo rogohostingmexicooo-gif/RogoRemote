@@ -1,0 +1,130 @@
+{
+  "Cargo.lock": {
+    "candidate": "2b11ef6a62a603ead69323ff048eb53c8bda0748c29ec2cb3d397fbf8fcf96b8",
+    "original": "27ac74a513a53266d41cb1b763c78e3a49f28048baa3680987291e30422572cc"
+  },
+  "libs/hbb_common/Cargo.toml": {
+    "candidate": "431dad8ce1fc902a1736c1af3d998f37c93b74dc27dbb24b9a510b97eb38889b",
+    "original": "b0adebdea944369de82743cb2baf03150213a6c3e62d1adeefe0eb21ca2d1971"
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/Cargo.lock": {
+    "candidate": "66f79b91d60d523ddca69462dff4c6f12d18300f028c32604d8eaabdd9a35ba2",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/Cargo.toml": {
+    "candidate": "e097ab5d59d29f45daadce328c43faaf122a4e87759c20c82751b814ac009c70",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/dpapi.rs": {
+    "candidate": "05f81013a0adf707b24e0b9681e6cb6e2d8a1277832f80056b1b07c2f344f212",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/generator.rs": {
+    "candidate": "e644fec0be06e496779f38c157c465d6f9ea9b514d3ccd626dc4279bc55c6a86",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/host_access.rs": {
+    "candidate": "cc06715f4b4d308062eee8fca924d555c0d6ed0dd367a320286078d25b7dad91",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/lib.rs": {
+    "candidate": "535b6fd073e2be178af5b9fc96ee6f0a96e90e814af5c40df182a781f463f9ba",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/macos.rs": {
+    "candidate": "aff9bdff8c80439154bc774f7466dd58c0e34deed6f16324e0bfb8dcfba9eac5",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/process_lock.rs": {
+    "candidate": "0ea4da5879028792d2d04f9275b402b2a6b8af46793402f3b1e642827f1ef12e",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/storage.rs": {
+    "candidate": "cdb4922702bf1f78fc045c1ac878ac13935da92c6bac5172021d004602a1a4e3",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/windows.rs": {
+    "candidate": "25a41d51b334ace529e6be6cf9392dc839951850eef4dbacb9c3c5e92c5cad84",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/windows_activation.rs": {
+    "candidate": "f647c7dcf3649de823186a3d54b7ca8d6a751d096c4e228db646885f16d2ec12",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/src/windows_profile.rs": {
+    "candidate": "9695fc56620d4d9052d2b29255102f67769c38f7a7c9afe44f8aa9104317dace",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/tests/keychain.rs": {
+    "candidate": "98c9092fad868c331f33083fe19099416ac4f0bc0d6fde14ca10c7b495260d6e",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/tests/process_auth.rs": {
+    "candidate": "7637b1d6750ed521a9ae266288b257e86c8e2d5b1221e2568206b33910a34cdc",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/tests/process_lock.rs": {
+    "candidate": "3186c1602d114aa859cadcdd81ca8a4d8f78a9588437f966fb9b34dbf5fd512a",
+    "original": null
+  },
+  "libs/hbb_common/rogoremote_persistent_auth/tests/windows.rs": {
+    "candidate": "d64ee72106dfec4b23408628c7102f1027aea2979ac6895347fc046bf955cc7a",
+    "original": null
+  },
+  "libs/hbb_common/src/lib.rs": {
+    "candidate": "be84c9e6ac068cd81fe54647dcc580b65e1303c8232349dcb8ae505e634fb48d",
+    "original": "809771784b8897011742e647ad11669705b1d64cae908858534cac7d38570562"
+  },
+  "libs/hbb_common/src/password_security.rs": {
+    "candidate": "3112996a8ecd82d08d0d81efeb1199e988ca18cae5e07e4ffc5ef49a0efd4a29",
+    "original": "7df501b4f242ca1a841cad3827a89fccda4edb1242aac5a906b8851c0195502e"
+  },
+  "libs/hbb_common/src/rogoremote_host_access.rs": {
+    "candidate": "6cc1b026ead1f7b84cdd88b4ab3b02bd93d47f2778031248927da05e236ac436",
+    "original": null
+  },
+  "src/client.rs": {
+    "candidate": "c5e953d056b16f5de1cd6233c6d88d384d575dc3465fe98fdcfcad7b1b5cd51e",
+    "original": "e167cb2af787f02f8ec2ba192c5fc519fd87231cb6b34b9d87f13e61d47f9399"
+  },
+  "src/client/rogoremote_display_name.rs": {
+    "candidate": "2ec4f1f532c932260a26e76b14b9fcf0ec72fee6bb3717df5b881b0bf84b398f",
+    "original": null
+  },
+  "src/flutter_ffi.rs": {
+    "candidate": "929acad14a83cbf7c6a7fe290c7afc4ad030ac1b72ce72fd72abcf7bd4a53394",
+    "original": "3693e6d47a39e67478d505dab9133abb52bd57f82ddd8c5159f3e40fa6cb4532"
+  },
+  "src/ipc.rs": {
+    "candidate": "e1057e9cd935c540b05ee16e896ba5d08dc018745c7bec16043839872e50b935",
+    "original": "143ef06f3125d489f73a2cb17f2af016799ae66816c87815ae422c6f74928ada"
+  },
+  "src/lang/es.rs": {
+    "candidate": "9b92c02f98f9ab664f240c8428ec0d7c2309cd65251b9d00e259bdf9eda799bf",
+    "original": "7f1075a78881bda280957c934383dc836193442b19489f2cd747c206fa16e1c7"
+  },
+  "src/server.rs": {
+    "candidate": "a9744b71a8d43b04c0162799f61b0e3d91f7ed35556f52aef2b4662275afc5bf",
+    "original": "c425549631f09a7ecff4bc29dcc0d1da69842949a6a85a75a3350a074fcc874d"
+  },
+  "src/server/connection.rs": {
+    "candidate": "1f70b624b0833aac6af0c0eba3836b547c1228f86561445401ab6f9a1fc494fa",
+    "original": "2cb9112dc8b4a773d983b5b3f3440a1f83781e08cb9c7d8fadbb12396769afbf"
+  },
+  "src/server/rogoremote_access_control.rs": {
+    "candidate": "4bb8caac98942a8831d6a5f79f9b8ff601e0bf282ce20d72c4f8c54e8b558a0a",
+    "original": null
+  },
+  "src/ui.rs": {
+    "candidate": "2edccc149426e2c81d8ce60a79519326abbfa45ff9a04ce5ca2974d65383cb0f",
+    "original": "067d863483c5d09c7982858254cc9d1194927d64b303d746f7d2d9769428ecee"
+  },
+  "src/ui/index.tis": {
+    "candidate": "4ea31c0fba43872c2274fec926137ea62354497dce14a95160267fb394bcaa81",
+    "original": "075ce5afda7ad3c98bac8113d775901f1c73dcf55458cfa278cde77da25cde67"
+  },
+  "src/ui_interface.rs": {
+    "candidate": "c0eac3bcf31857f2d4b7db470bc49eb6ac09e3b3f63115073ab98d1182be2baf",
+    "original": "4e1c4485d4289bd27b97491e2da6f0e31e6266abf041a4a55fa6d0f80d64dbec"
+  }
+}
